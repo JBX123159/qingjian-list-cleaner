@@ -1,0 +1,5 @@
+import {
+  "qingjian/qingjian-list-cleaner/src" @lib,
+}
+
+pkgtype(kind: "executable")

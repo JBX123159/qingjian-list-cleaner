@@ -1,46 +1,95 @@
-// Qingjian core (MoonBit): normalization, dedup, anomaly marking.
-pub fn normalize(s : String) -> String { s.trim().to_owned().to_lower() }
-
-pub fn is_duplicate(a : String, b : String) -> Bool {
-  normalize(a) == normalize(b)
+///|
+/// Qingjian List Cleaner — MoonBit main implementation.
+/// Pipeline: parse CSV -> dedup (first/last) -> anomaly marks ->
+/// audit log -> CSV export. Python is only an xlsx/GBK adapter.
+pub struct CleanResult {
+  csv_out : String
+  anomalies : Array[String]
+  audit : Array[String]
+  input_rows : Int32
+  kept_rows : Int32
 }
 
-pub fn valid_phone(s : String) -> Bool {
-  let t = s.trim().to_owned()
-  if t.length() != 11 { return false }
-  if t[0] != '1' { return false }
-  for c in t {
-    if c < '0' || c > '9' { return false }
-  }
-  true
-}
-
-/// Keep first occurrence of each normalized key.
-pub fn dedup_keys(keys : Array[String]) -> Array[String] {
-  let out : Array[String] = []
-  for k in keys {
-    let n = normalize(k)
-    let mut seen = false
-    for e in out {
-      if normalize(e) == n { seen = true }
+///|
+/// Full cleaning pipeline over CSV text.
+/// Key column is "name" when present, else the first column.
+/// strategy: "first" (default) or "last".
+pub fn clean_pipeline(text : String, strategy : String) -> CleanResult {
+  let audit = audit_new()
+  let all = parse_csv(text)
+  if all.length() == 0 {
+    audit_log(audit, "parse", "empty input")
+    return {
+      csv_out: "",
+      anomalies: [],
+      audit: audit_replay(audit),
+      input_rows: 0,
+      kept_rows: 0,
     }
-    if !seen { out.push(k) }
   }
-  out
+  let header = all[0]
+  let data : Array[Array[String]] = []
+  for i, r in all {
+    if i > 0 {
+      data.push(r)
+    }
+  }
+  audit_log(audit, "parse", data.length().to_string() + " data rows")
+  let name_idx = column_index(header, "name")
+  let phone_idx = column_index(header, "phone")
+  let key_idx = if name_idx >= 0 { name_idx } else { 0 }
+  let strat = if strategy == "last" { "last" } else { "first" }
+  audit_log(audit, "strategy", strat)
+  let (kept, dropped) = dedup_rows(data, key_idx, strat)
+  for d in dropped {
+    audit_log(
+      audit,
+      "drop",
+      "row " +
+      (d + 1).to_string() +
+      " duplicate key " +
+      normalize(cell(data[d], key_idx)),
+    )
+  }
+  let anomalies = anomaly_report(data, name_idx, phone_idx)
+  for a in anomalies {
+    audit_log(audit, "anomaly", a)
+  }
+  let out_rows : Array[Array[String]] = [header]
+  for r in kept {
+    out_rows.push(r)
+  }
+  audit_log(
+    audit,
+    "export",
+    kept.length().to_string() +
+    " rows kept, " +
+    dropped.length().to_string() +
+    " dropped",
+  )
+  {
+    csv_out: to_csv(out_rows),
+    anomalies,
+    audit: audit_replay(audit),
+    input_rows: data.length(),
+    kept_rows: kept.length(),
+  }
 }
 
-/// Issue codes for one row: missing_name / bad_phone.
-pub fn row_issues(name : String, phone : String) -> Array[String] {
-  let issues : Array[String] = []
-  if normalize(name) == "" { issues.push("missing:name") }
-  if phone.trim().to_owned() != "" && !valid_phone(phone) { issues.push("bad_phone") }
-  issues
+///|
+/// Built-in demo input (same shape as sample.csv) so `moon run`
+/// demonstrates the full pipeline without file IO.
+pub fn demo_csv() -> String {
+  "name,phone\na,13800000000\na,13800000000\nb,123\n,13900000000\n"
 }
 
-test "dedup and anomalies" {
-  assert_eq(dedup_keys(["a", "A ", "b"]).length(), 2)
-  assert_eq(valid_phone("13800000000"), true)
-  assert_eq(valid_phone("123"), false)
-  assert_eq(row_issues("", "123").length(), 2)
-  assert_eq(row_issues("a", "13800000000").length(), 0)
+///|
+test "pipeline end to end" {
+  let r = clean_pipeline(demo_csv(), "first")
+  assert_eq(r.input_rows, 4)
+  assert_eq(r.kept_rows, 3)
+  assert_eq(r.anomalies.length(), 2)
+  assert_eq(r.csv_out, "name,phone\na,13800000000\nb,123\n,13900000000\n")
+  let r2 = clean_pipeline("name,phone\na,111\na,222\n", "last")
+  assert_eq(r2.csv_out, "name,phone\na,222\n")
 }
