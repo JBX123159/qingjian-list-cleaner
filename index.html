@@ -1,3 +1,31 @@
 <!doctype html><meta charset=utf-8><title>Qingjian List Cleaner</title>
-<h1>名单清洗（离线）</h1><input type=file id=f><pre id=o></pre>
-<script>f.onchange=async()=>{o.textContent=await f.files[0].text()}</script>
+<h1>名单清洗（离线，不上传）</h1>
+<input type=file id=f accept=.csv>
+<button id=dl disabled>下载清洗后CSV</button>
+<pre id=o></pre>
+<script>
+let cleanText="";
+f.onchange=async()=>{
+  const text=await f.files[0].text();
+  const lines=text.trim().split(/\r?\n/);
+  const head=lines[0].split(",");
+  const ni=head.indexOf("name"), pi=head.indexOf("phone");
+  const seen=new Set(), out=[lines[0]], issues=[];
+  lines.slice(1).forEach((ln,i)=>{
+    const c=ln.split(",");
+    const name=(c[ni]||"").trim(), phone=(c[pi]||"").trim();
+    if(!name) issues.push(`row ${i+2}: missing:name`);
+    if(phone && !/^1\d{10}$/.test(phone)) issues.push(`row ${i+2}: bad_phone`);
+    const k=name.toLowerCase();
+    if(!seen.has(k)){seen.add(k);out.push(ln);}
+  });
+  cleanText=out.join("\n");
+  o.textContent=`清洗后 ${out.length-1} 行（原 ${lines.length-1} 行）\n异常:\n${issues.join("\n")||"无"}\n\n${cleanText}`;
+  dl.disabled=false;
+};
+dl.onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([cleanText],{type:"text/csv"}));
+  a.download="clean.csv"; a.click();
+};
+</script>
