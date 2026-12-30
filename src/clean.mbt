@@ -10,13 +10,13 @@ pub fn is_duplicate(a : String, b : String) -> Bool {
 }
 
 ///|
-/// Mainland mobile: 11 digits starting with 1.
+/// Mainland mobile: shape check only, 1[3-9] and nine digits.
 pub fn valid_phone(s : String) -> Bool {
   let t = s.trim().to_owned()
   if t.length() != 11 {
     return false
   }
-  if t[0] != '1' {
+  if t[0] != '1' || t[1] < '3' || t[1] > '9' {
     return false
   }
   for c in t {
@@ -47,6 +47,7 @@ pub fn dedup_keys(keys : Array[String]) -> Array[String] {
 }
 
 ///|
+/// Legacy key utility. Unsafe for identity matching. The roster pipeline never calls this.
 /// Dedup data rows by key column. strategy "first" keeps the first row
 /// per normalized key, "last" keeps the last row (order of first sighting).
 /// Returns (kept rows, dropped row indexes into `rows`).

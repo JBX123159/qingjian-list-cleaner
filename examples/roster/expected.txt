@@ -1,0 +1,10 @@
+first input=4 pass=2 review=1 duplicate=1
+line 2 id=0001 pass retained=2
+line 4 id=0002 pass retained=4
+line 5 id=0003 review missing:name,missing:contact
+line 6 id=0001 duplicate retained=2
+last input=4 pass=2 review=1 duplicate=1
+line 2 id=0001 duplicate retained=6
+line 4 id=0002 pass retained=4
+line 5 id=0003 review missing:name,missing:contact
+line 6 id=0001 pass retained=6

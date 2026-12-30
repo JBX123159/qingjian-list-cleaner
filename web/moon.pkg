@@ -1,0 +1,9 @@
+import {
+  "JBX123159/qingjian-list-cleaner/src" @lib,
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

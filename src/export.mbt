@@ -12,31 +12,32 @@ pub fn csv_escape(field : String) -> String {
   if !need {
     return field
   }
-  let mut out = "\""
+  let out = StringBuilder()
+  out.write_char('"')
   for c in field {
     if c == '"' {
-      out = out + "\"\""
+      out.write_string("\"\"")
     } else {
-      out = out + c.to_string()
+      out.write_char(c)
     }
   }
-  out + "\""
+  out.to_string() + "\""
 }
 
 ///|
 /// Serialize rows (header first) back to CSV text.
 pub fn to_csv(rows : Array[Array[String]]) -> String {
-  let mut out = ""
+  let out = StringBuilder()
   for r in rows {
     for j, f in r {
       if j > 0 {
-        out = out + ","
+        out.write_char(',')
       }
-      out = out + csv_escape(f)
+      out.write_string(csv_escape(f))
     }
-    out = out + "\n"
+    out.write_char('\n')
   }
-  out
+  out.to_string()
 }
 
 ///|

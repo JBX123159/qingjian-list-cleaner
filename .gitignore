@@ -1,0 +1,12 @@
+/_build/
+/dist/
+__pycache__/
+*.pyc
+pkg.generated.mbti
+
+# Native exports may contain personal data.
+pass.csv
+ledger.csv
+changes.csv
+origins.csv
+binding.txt

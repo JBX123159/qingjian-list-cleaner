@@ -1,64 +1,111 @@
-/// CSV parsing (RFC 4180 subset): quoted fields, escaped quotes,
-/// commas and newlines inside quotes, CRLF line endings.
+///|
+/// The first physical line of a logical record includes the header in its count.
+priv struct LocatedRow {
+  line : Int32
+  fields : Array[String]
+}
 
 ///|
-/// Parse CSV text into rows of fields. Empty trailing line is dropped.
-pub fn parse_csv(text : String) -> Array[Array[String]] {
-  let rows : Array[Array[String]] = []
-  let mut row : Array[String] = []
-  let mut field = ""
-  let mut in_quotes = false
-  let mut field_started = false
-  let chars : Array[Char] = []
-  for c in text {
-    chars.push(c)
+#derive(Debug)
+pub suberror CsvError {
+  InvalidCsv(Int32, String)
+}
+
+///|
+fn read_records(text : String) -> Array[LocatedRow] raise CsvError {
+  if text.length() > 2097152 {
+    raise InvalidCsv(1, "size")
   }
-  let mut i = 0
-  while i < chars.length() {
-    let c = chars[i]
-    if in_quotes {
+  let rows : Array[LocatedRow] = []
+  let mut fields : Array[String] = []
+  let field = StringBuilder()
+  let mut start = 1
+  let mut line = 1
+  let mut quoted = false
+  let mut closed = false
+  let mut started = false
+  let mut cr = false
+  let mut first = true
+  for c in text {
+    if first {
+      first = false
+      if c == '\u{FEFF}' {
+        continue
+      }
+    }
+    if c == '\u{0}' {
+      raise InvalidCsv(line, "nul")
+    }
+    let pair = cr && c == '\n'
+    cr = c == '\r'
+    if pair && !quoted {
+      continue
+    }
+    let newline = cr || c == '\n'
+    if quoted {
       if c == '"' {
-        if i + 1 < chars.length() && chars[i + 1] == '"' {
-          field = field + "\""
-          i = i + 2
-        } else {
-          in_quotes = false
-          i = i + 1
-        }
+        quoted = false
+        closed = true
       } else {
-        field = field + c.to_string()
-        i = i + 1
+        if newline && !pair {
+          line += 1
+        }
+        field.write_char(c)
       }
-    } else if c == '"' && !field_started {
-      in_quotes = true
-      field_started = true
-      i = i + 1
-    } else if c == ',' {
-      row.push(field)
-      field = ""
-      field_started = false
-      i = i + 1
-    } else if c == '\n' || c == '\r' {
-      if c == '\r' && i + 1 < chars.length() && chars[i + 1] == '\n' {
-        i = i + 1
+    } else if c == '"' {
+      if closed {
+        field.write_char('"')
+      } else if started {
+        raise InvalidCsv(line, "bare_quote")
       }
-      row.push(field)
-      rows.push(row)
-      row = []
-      field = ""
-      field_started = false
-      i = i + 1
+      quoted = true
+      closed = false
+      started = true
+    } else if c == ',' || newline {
+      fields.push(field.to_string())
+      if fields.length() > 64 {
+        raise InvalidCsv(line, "column_limit")
+      }
+      field.reset()
+      started = false
+      closed = false
+      if newline {
+        rows.push({ line: start, fields, })
+        if rows.length() > 10001 {
+          raise InvalidCsv(start, "row_limit")
+        }
+        line += 1
+        start = line
+        fields = []
+      }
     } else {
-      field = field + c.to_string()
-      field_started = true
-      i = i + 1
+      if closed {
+        raise InvalidCsv(line, "after_quote")
+      }
+      field.write_char(c)
+      started = true
     }
   }
-  if field_started || field != "" || row.length() > 0 {
-    row.push(field)
-    rows.push(row)
+  if quoted {
+    raise InvalidCsv(start, "unclosed_quote")
+  }
+  if started || fields.length() > 0 {
+    fields.push(field.to_string())
+    if fields.length() > 64 {
+      raise InvalidCsv(start, "column_limit")
+    }
+    rows.push({ line: start, fields, })
+    if rows.length() > 10001 {
+      raise InvalidCsv(start, "row_limit")
+    }
   }
   rows
+}
+
+///|
+/// Invalid syntax fails explicitly, never return a partial table.
+pub fn parse_csv(text : String) -> Array[Array[String]] raise CsvError {
+  read_records(text).map(r => r.fields)
 }
 
 ///|

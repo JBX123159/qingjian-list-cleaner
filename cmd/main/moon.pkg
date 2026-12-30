@@ -1,5 +1,19 @@
 import {
-  "qingjian/qingjian-list-cleaner/src" @lib,
+  "JBX123159/qingjian-list-cleaner/src" @lib,
+  "moonbitlang/core/env",
+}
+
+#cfg(target="native")
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/buffer",
 }
 
 pkgtype(kind: "executable")
+
+options(
+  targets: { "native.mbt": [ "native" ] },
+)

@@ -1,31 +1,337 @@
-<!doctype html><meta charset=utf-8><title>Qingjian List Cleaner</title>
-<h1>名单清洗（离线，不上传）</h1>
-<input type=file id=f accept=.csv>
-<button id=dl disabled>下载清洗后CSV</button>
-<pre id=o></pre>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>清笺 · 名单核对</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f5ee;color:#193b38;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1060px;margin:auto;padding:22px 26px 60px}
+header,.row,.tools,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row,footer{justify-content:space-between}
+header{border-bottom:1px solid #c9d7cc;padding-bottom:15px}
+strong,h1,h2{font-family:"Noto Serif CJK SC",SimSun,serif}
+strong{font-size:24px;letter-spacing:.12em}small,footer,p{color:#526760}
+h1{font-size:clamp(26px,4vw,38px);margin:30px 0 4px}p{margin:0 0 18px}
+h2{font-size:21px;margin:0}button,select,input{font:inherit;max-width:100%;color:inherit}
+button,select,input::file-selector-button{border:1px solid #aac0b3;border-radius:7px;padding:8px 14px;background:white;cursor:pointer}
+#dl,input::file-selector-button{background:#134c43;color:white;border-color:#134c43}
+input::file-selector-button{margin-right:12px;font:inherit}
+button:disabled{opacity:.48;cursor:default}button:enabled:hover{box-shadow:0 0 0 2px #93bca9}
+input{min-width:0;flex:1 1 240px}
+.tools{padding:16px 0}#o{min-height:30px;margin:0;color:#215d54;overflow-wrap:anywhere}
+#o.bad{color:#9b3326}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin:18px 0 22px;background:#467066;border-radius:10px;overflow:hidden}
+#stats div{padding:16px 22px;background:#123f39;color:#d1e8df}
+b{display:block;font-size:30px;font-weight:550;color:white}
+#ok{color:#b7efb7}#review{color:#ffcd86}#dup{color:#c1dbff}
+.scroll{border:1px solid #ccd9ce;border-radius:9px;background:white;max-height:440px;overflow:auto;margin:6px 0 12px}
+table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{padding:10px 14px;border-bottom:1px solid #e3ebe3}
+th{white-space:normal;overflow-wrap:anywhere;min-width:88px;max-width:330px;background:#e6ede5;position:sticky;top:0}
+td{white-space:pre-wrap;max-width:330px;overflow-wrap:anywhere;min-width:96px}
+td:nth-child(1),td:nth-child(2){min-width:74px}
+td:nth-child(2){font-weight:600;color:#166353}
+tr.review td:nth-child(2){color:#99420c}tr.duplicate td:nth-child(2){color:#355793}
+footer{margin-top:24px;border-top:1px solid #c9d7cc;padding-top:16px;font-size:13px}
+@media(max-width:650px){main{padding:14px}#stats div{padding:10px}b{font-size:24px}.tools{gap:8px}.row{gap:4px}button,select{padding:8px 10px;font-size:14px}input{flex-basis:100%}}
+#ids{width:auto;flex:none;margin:0 7px 0 0;accent-color:#136454}
+.id-check{display:flex;align-items:baseline;font-size:14px;margin:0 0 10px;color:#234e45}
+[hidden]{display:none!important}
+nav{display:flex;gap:20px;margin-top:14px}
+nav button{padding:8px 1px;border:0;border-bottom:2px solid transparent;background:transparent;border-radius:0;color:#55706b}
+nav button[aria-pressed=true]{border-color:#105a50;color:#105a50;font-weight:bold}
+.pickers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pickers label{background:white;border:1px solid #cbd9cf;border-radius:10px;padding:13px 16px;min-width:0}
+.pickers strong{display:block;font:600 14px/1.6 system-ui;margin-bottom:8px}
+#pairMsg{color:#16534c;margin:4px 0 16px;overflow-wrap:anywhere}#pairMsg.bad{color:#97301e}
+#pairStats{display:grid;grid-template-columns:repeat(5,1fr);border-radius:10px;background:#42685e;gap:1px;overflow:hidden;margin-bottom:20px}
+#pairStats div{padding:12px 18px;color:#dce9e6;background:#123f39}
+#added{color:#b7efb7}#changed{color:#b7d6ff}#ambiguous{color:#ffcd86}#removed{color:#ffc4b0}
+#changes{color:white;background:#134c43}
+#pairs tr.ambiguous td:nth-child(2){color:#924811}
+#pairs tr.changed td:nth-child(2){color:#27558a}
+#pairs td:nth-child(6){min-width:185px}
+@media(max-width:650px){.pickers{grid-template-columns:1fr;gap:7px}.pickers label{padding:9px 12px}#pairStats div{font-size:13px;padding:8px 6px}#pairStats b{font-size:21px}nav{margin-top:6px}h1{margin-top:18px}}
+#proof{margin:12px 0 24px;padding:14px 18px;border:1px solid #b8cec1;border-radius:10px;background:#eaf0e9}
+#proof summary{cursor:pointer;font-weight:600}
+#proof p{font-size:14px;margin:10px 0}
+#proof .pickers{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+#proof .row{margin-top:14px;justify-content:flex-start}
+#proofMsg{font-weight:600;color:#445e58;overflow-wrap:anywhere}
+#proofMsg.ok{color:#096343}#proofMsg.bad{color:#952e1b}
+#verifyBound{background:#134c43;color:white}
+</style>
+</head>
+<body><main>
+<header><strong>清笺</strong><small>MoonBit　/　本机离线处理</small></header>
+<nav aria-label="选择任务"><button id="singleTab" aria-pressed="true" aria-controls="single">单表核对</button><button id="pairTab" aria-pressed="false" aria-controls="pair">两版对照</button></nav>
+<section id="pair" hidden>
+<h1>两版名单，哪些人有变化？</h1>
+<p>用编号逐组核对。重复、缺号或校验未通过的记录单列，交给你确认。</p>
+<div class="pickers">
+<label><strong>01　旧版</strong><input type="file" accept=".csv,text/csv" id="before"></label>
+<label><strong>02　新版</strong><input type="file" accept=".csv,text/csv" id="after"></label>
+</div>
+<div class="row"><div class="tools"><button id="pairDemo">试用两版样例</button><button id="pairClear">清空两版</button></div>
+<small>UTF-8 CSV，每份最多 2 MiB、1 万条、64 列</small></div>
+<p id="pairMsg" role="status" aria-live="polite">请选择旧版和新版，两表须有编号列，字段集合须相同。</p>
+<section id="pairStats" aria-label="按组统计">
+<div>未变<b id="unchanged">—</b></div><div>新增<b id="added">—</b></div><div>移除<b id="removed">—</b></div><div>变更<b id="changed">—</b></div><div>待判定<b id="ambiguous">—</b></div>
+</section>
+<div class="row"><h2>逐组对照</h2>
+<div class="tools"><button id="binding" disabled>核验清单 TXT</button><button id="origins" disabled>来源明细 CSV</button><button id="changes" disabled>变动清单 CSV</button></div></div>
+<details id="proof">
+<summary>复核留档 · 原件和报表与当时一致吗？</summary>
+<p>首次交接时，下载两张 CSV，把核验清单另存到受控位置。复核时，上方选两份原件，下方选收到的报表和独立保留的清单。一般的文件改名不影响核验。</p>
+<div class="pickers">
+<label><strong>03　变动清单</strong><input type="file" id="checkChanges" accept=".csv"></label>
+<label><strong>04　来源明细</strong><input type="file" id="checkOrigins" accept=".csv"></label>
+<label><strong>05　可信清单</strong><input type="file" id="trusted" accept=".txt"></label>
+</div>
+<div class="row"><button id="verifyBound" disabled>核验 5 份文件</button><span id="proofMsg" role="status" aria-live="polite">请选择文件。</span></div>
+<p>仅在本机重算，换行、BOM 和字符变化都会影响结果。清单没有数字签名。若所有文件连同清单一起被替换，核验无法辨别。</p>
+</details>
+<div class="scroll" tabindex="0"><table><thead><tr><th>组号</th><th>状态</th><th>编号</th><th>旧版原行</th><th>新版原行</th><th>变动列或原因</th></tr></thead><tbody id="pairs"></tbody></table></div>
+<small>预览前 100 组。原行从文件首行计数，含跨行字段。导出覆盖全部组。变动清单用 ID: 前缀保留编号文本，C4 指旧版第 4 列。来源明细按组号关联两版原行。</small>
+<footer>仅按编号原文匹配，0001 与 1 是两个编号。同一版中重复出现的编号，即使整行相同也须确认。<br>变动文件仍包含编号，请妥善保管。命令行可用 verify-bound 对照事先独立保存的清单。</footer>
+</section>
+<section id="single">
+<h1>核对报名名单</h1>
+<p>同名也能分别报名。只合并所有字段完全一致的合格记录，每条异常都保留。</p>
+<div class="tools">
+<input id="f" type="file" accept=".csv,text/csv" aria-label="选择 UTF-8 CSV 名单">
+<select id="strategy" aria-label="精确重复的保留策略"><option value="first">重复时保留首条</option><option value="last">重复时保留末条</option></select>
+<button id="demo">试用合成样例</button><button id="clear">清空</button>
+</div>
+<label class="id-check"><input type="checkbox" id="ids">核对唯一编号。缺编号的记录和同一编号下内容不一致的整组记录都待复核。</label>
+<p id="o" role="status" aria-live="polite">请选择 UTF-8 CSV，最多 2 MiB、1 万条、64 列。</p>
+<section id="stats" aria-label="核对统计">
+<div>输入<b id="total">—</b></div><div>通过<b id="ok">—</b></div>
+<div>待复核<b id="review">—</b></div><div>重复<b id="dup">—</b></div>
+</section>
+<div class="row"><h2>逐行明细</h2>
+<div class="tools"><button id="ledger" disabled>全部明细 CSV</button><button id="dl" disabled>通过名单 CSV</button></div></div>
+<div class="scroll" tabindex="0"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+<small>预览前 100 条，可横向滚动看全字段。全部明细按原顺序导出，行号从文件首行算起。原件不改写，短行在导出时补空并记录原列数。疑似公式加 [text] 前缀。请将编号列按文本导入表格软件。</small>
+<footer>表头需含姓名（name），以及手机（phone）或邮箱（email）。已填写的联系方式均须通过格式检查。<br>逗号、引号和换行可写在双引号字段中。缺少必要列或表头重复时停止导出。</footer>
+</section></main>
+<script src="web/roster.js"></script>
 <script>
-let cleanText="";
-f.onchange=async()=>{
-  const text=await f.files[0].text();
-  const lines=text.trim().split(/\r?\n/);
-  const head=lines[0].split(",");
-  const ni=head.indexOf("name"), pi=head.indexOf("phone");
-  const seen=new Set(), out=[lines[0]], issues=[];
-  lines.slice(1).forEach((ln,i)=>{
-    const c=ln.split(",");
-    const name=(c[ni]||"").trim(), phone=(c[pi]||"").trim();
-    if(!name) issues.push(`row ${i+2}: missing:name`);
-    if(phone && !/^1\d{10}$/.test(phone)) issues.push(`row ${i+2}: bad_phone`);
-    const k=name.toLowerCase();
-    if(!seen.has(k)){seen.add(k);out.push(ln);}
-  });
-  cleanText=out.join("\n");
-  o.textContent=`清洗后 ${out.length-1} 行（原 ${lines.length-1} 行）\n异常:\n${issues.join("\n")||"无"}\n\n${cleanText}`;
-  dl.disabled=false;
+'use strict';
+const byId = id => document.getElementById(id);
+const labels = {pass:'通过', review:'待复核', duplicate:'重复'};
+const issues = {
+  'missing:name':'缺姓名', 'missing:contact':'缺联系方式', bad_email:'邮箱格式异常',
+  bad_phone:'手机格式异常', width:'列数不足', 'missing:id':'缺编号', id_conflict:'同号内容冲突', formula:'疑似公式'
 };
-dl.onclick=()=>{
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob([cleanText],{type:"text/csv"}));
-  a.download="clean.csv"; a.click();
+const errors = {
+  id_header:'核对唯一编号需要编号列', missing_header:'缺少表头', invalid_header:'表头为空、含危险字符或使用保留前缀 qj_',
+  duplicate_header:'表头重复或同义列冲突', name_header:'缺少姓名列', contact_header:'缺少手机或邮箱列',
+  extra_fields:'字段多于表头', unclosed_quote:'引号未闭合', bare_quote:'字段内有未转义的引号',
+  after_quote:'闭引号后有多余字符', row_limit:'超过 1 万条', column_limit:'超过 64 列',
+  nul:'含空字符，请确认使用 UTF-8', size:'超过大小限制'
 };
-</script>
+const sample = '姓名,邮箱,编号\n林舟,a@example.invalid,0001\n林舟,a@example.invalid,0002\n,xx,0003\n"周,宁",b@example.invalid,0004\n林舟,a@example.invalid,0001';
+let revision = 0, loaded = null, result = null;
+function message(text,bad=false) {
+  byId('o').textContent = text;
+  byId('o').className = bad ? 'bad' : '';
+}
+function resetOutput() {
+  result = null;
+  byId('dl').disabled = byId('ledger').disabled = true;
+  for(const id of ['total','ok','review','dup']) byId(id).textContent = '—';
+  byId('head').replaceChildren();
+  byId('body').replaceChildren();
+}
+function line(parent, values, status) {
+  const tr = document.createElement('tr');
+  tr.className = status || '';
+  for(const v of values){
+    const cell = document.createElement(status ? 'td' : 'th');
+    cell.textContent = v;
+    tr.append(cell);
+  }
+  byId(parent).append(tr);
+}
+function run(){
+  resetOutput();
+  if(!loaded) return;
+  try{
+    const r = JSON.parse(window.runQingjian(loaded.text, byId('strategy').value, byId('ids').checked));
+    if(r.error){
+      const [where,code] = r.error.split(' / ');
+      message(where.replace('line ','原行 ')+' · '+(errors[code] || code)+'。已停止导出。',true);
+      return;
+    }
+    if(r.rows.length !== r.input_rows || r.input_rows !== r.kept_rows + r.review_rows + r.duplicate_rows)
+      throw Error('partition');
+    byId('total').textContent = r.input_rows;
+    byId('ok').textContent = r.kept_rows;
+    byId('review').textContent = r.review_rows;
+    byId('dup').textContent = r.duplicate_rows;
+    line('head',['原行','状态','原因 / 对照',...r.header]);
+    for(const row of r.rows.slice(0,100)){
+      const note = row.status==='duplicate' ? '保留第 '+row.retained_line+' 行' :
+        row.issues.map(k=>issues[k] || k).join('、');
+      line('body',[row.line,labels[row.status],note,...row.values],row.status);
+    }
+    message(loaded.name+'　·　核对完成，每条输入均有记录。');
+    result = r;
+    byId('dl').disabled = byId('ledger').disabled = false;
+  }catch{
+    resetOutput();
+    message('无法运行 MoonBit 核心。请确认网页与 web/roster.js 配套。',true);
+  }
+}
+function clear(){
+  revision++; loaded = null; resetOutput();
+}
+byId('f').onchange = async () => {
+  clear();
+  const id = revision, file = byId('f').files[0];
+  if(!file) return message('请选择 CSV。');
+  if(file.size>2097152) return message('文件超过 2 MiB。已停止导出。',true);
+  message('正在读取本地文件…');
+  try{
+    const bytes = await file.arrayBuffer();
+    if(id !== revision) return;
+    loaded = {name:file.name, text:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)};
+    run();
+  }catch{
+    if(id === revision) message('读取失败，请检查文件及 UTF-8 编码。已停止导出。',true);
+  }
+};
+byId('demo').onclick = () => {
+  clear(); byId('f').value = ''; loaded = {name:'合成样例',text:sample}; run();
+};
+byId('clear').onclick = () => {
+  clear(); byId('f').value = ''; message('已清空，请重新选择 CSV。');
+};
+byId('strategy').onchange = run;
+byId('ids').onchange = run;
+function save(name,key,source=result,plain=false){
+  if(!source) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(plain?[source[key]]:['\ufeff',source[key]],{type:plain?'text/plain;charset=utf-8':'text/csv;charset=utf-8'}));
+  link.download = name;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+byId('dl').onclick = () => save('qingjian-pass.csv','csv_out');
+byId('ledger').onclick = () => save('qingjian-ledger.csv','ledger_csv');
+const pairSample=["编号,姓名,邮箱,备注\n0001,林,a@example.invalid,\"上午,\n一组\"\n0002,林,b@example.invalid,旧组\n0003,高,c@example.invalid,退出\n0004,何,d@example.invalid,待查\n0004,何,d@example.invalid,待查\n0005,秦,e@example.invalid,原值\n", "备注,Email,ID,Name\n新组,b@example.invalid,0002,林\n\"上午,\n一组\",a@example.invalid,0001,林\n待查,d@example.invalid,0004,何\n新增,f@example.invalid,0006,林\n=1+2,e@example.invalid,0005,秦\n无编号,g@example.invalid,,杨\n"];
+// Snapshot IO and rendering. All alignment, grouping, safety and CSVs come from MoonBit.
+const states={unchanged:'未变',added:'新增',removed:'移除',changed:'变更',ambiguous:'待判定'};
+const why={missing_id:'缺编号',multiple_before:'旧版多条',multiple_after:'新版多条',review_before:'旧版需复核',review_after:'新版需复核'};
+let pairRevision=0, comparison=null, proofRevision=0;
+const proofIds=['before','after','checkChanges','checkOrigins','trusted'];
+function proofStatus(text,kind=''){
+  byId('proofMsg').textContent=text;
+  byId('proofMsg').className=kind;
+}
+function proofReset(clear=false){
+  proofRevision++;
+  if(clear)for(const id of proofIds.slice(2))byId(id).value='';
+  const ready=!!comparison && proofIds.every(id=>byId(id).files.length===1);
+  byId('verifyBound').disabled=!ready;
+  proofStatus(ready?'文件已备齐，尚未核验。':'请选择两份有效原件、两张报表和可信清单。');
+}
+for(const id of proofIds.slice(2))byId(id).onchange=()=>proofReset();
+byId('verifyBound').onclick=async()=>{
+  const serial=++proofRevision;
+  const files=proofIds.map(id=>byId(id).files[0]);
+  if(!comparison || files.some(f=>!f))return proofReset();
+  const limits=[2097152,2097152,16777216,16777216,1024];
+  if(files.some((f,i)=>f.size>limits[i]))return proofStatus('文件超限。原件各限 2 MiB，报表各限 16 MiB，清单限 1 KiB。','bad');
+  proofStatus('正在逐份读取并重算…');
+  byId('verifyBound').disabled=true;
+  try{
+    const values=await Promise.all(files.map(async f=>
+      new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer())));
+    if(serial!==proofRevision)return;
+    const code=window.verifyQingjian(...values);
+    const reasons={source:'原件无法重算。','changes.csv':'变动清单与重算结果不同。',
+      'origins.csv':'来源明细与重算结果不同。',manifest:'与可信清单不符，请核对原件、顺序及清单版本。'};
+    if(code==='')proofStatus('核验通过 · 原件、策略和两张报表均与所选清单一致。','ok');
+    else proofStatus('核验未通过 · '+(reasons[code]||'无法确认文件一致。'),'bad');
+  }catch{
+    if(serial===proofRevision)proofStatus('无法核验，请检查文件是否可读、编码是否为 UTF-8。','bad');
+  }finally{
+    if(serial===proofRevision)byId('verifyBound').disabled=false;
+  }
+};
+function pairStatus(text,bad=false){
+  byId('pairMsg').textContent=text;
+  byId('pairMsg').className=bad?'bad':'';
+}
+function resetPair(clearFiles=false){
+  pairRevision++; comparison=null; proofReset(clearFiles); byId('binding').disabled=true;
+  byId('changes').disabled=byId('origins').disabled=true;
+  byId('pairs').replaceChildren();
+  for(const key in states)byId(key).textContent='—';
+  if(clearFiles)byId('before').value=byId('after').value='';
+}
+function showPair(before,after){
+  try{
+    const {comparison:r,manifest}=JSON.parse(window.bindQingjian(before,after));
+    if(r.error){
+      const [side,where,code]=r.error.split(' / ');
+      const message=side==='schema_mismatch'?'两表字段集合不同，请核对表头':
+        code?(side==='before'?'旧版':'新版')+' '+where.replace('line ','原行 ')+' · '+(errors[code]||code):'计数校验失败';
+      return pairStatus(message+'。已停止导出。',true);
+    }
+    if(Object.keys(states).reduce((n,k)=>n+r[k],0)!==r.groups.length)throw Error('counts');
+    for(const key in states)byId(key).textContent=r[key];
+    for(const g of r.groups.slice(0,100)){
+      const reason=g.reasons.map(k=>why[k]||k).join('、');
+      const columns=g.changed_columns.map(i=>'C'+i+' '+r.header[i-1]).join('、');
+      const lines=xs=>xs.slice(0,8).join('、')+(xs.length>8?'… 共 '+xs.length+' 条':'');
+      line('pairs',['G'+g.group,states[g.status],g.id||'—',lines(g.before_lines)||'—',
+                    lines(g.after_lines)||'—',reason||columns||'—'],g.status);
+    }
+    pairStatus('旧版 '+r.before_rows+' 条　·　新版 '+r.after_rows+' 条　·　共 '+r.groups.length+' 组。待判定组不会计入新增或移除。');
+    if(!manifest)throw Error('missing receipt');
+    comparison={...r,manifest};
+    byId('binding').disabled=false;
+    proofReset();
+    byId('changes').disabled=byId('origins').disabled=false;
+  }catch{
+    resetPair();pairStatus('无法执行对照，请检查网页和 MoonBit 编译文件是否配套。',true);
+  }
+}
+async function selectPair(){
+  resetPair();
+  const tag=pairRevision, chosen=['before','after'].map(key=>byId(key).files[0]);
+  if(chosen.some(x=>!x))return pairStatus('请选择两份 UTF-8 CSV。');
+  if(chosen.some(x=>x.size>2097152))return pairStatus('文件超过 2 MiB，已停止导出。',true);
+  pairStatus('正在读取两份本地文件…');
+  try{
+    const values=await Promise.all(chosen.map(async f=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer())));
+    if(tag===pairRevision)showPair(...values);
+  }catch{if(tag===pairRevision)pairStatus('请检查两份文件的 UTF-8 编码，已停止导出。',true)}
+}
+byId('before').onchange=byId('after').onchange=selectPair;
+byId('pairDemo').onclick=()=>{resetPair(true);showPair(...pairSample)};
+byId('pairClear').onclick=()=>{resetPair(true);pairStatus('已清空，请重新选择两份文件。')};
+for(const key of ['changes','origins','binding']){
+  byId(key).onclick=()=>{
+    if(!comparison)return;
+    try{
+      if(key==='binding')save('binding.txt','manifest',comparison,true);
+      else save(key+'.csv',key+'_csv',comparison);
+      pairStatus('已请求下载，请在浏览器中确认保存。清单须独立保管。');
+    }catch{pairStatus('无法发起下载，请检查浏览器设置。',true)}
+  };
+}
+function switchMode(pair){
+  byId('single').hidden=pair;byId('pair').hidden=!pair;
+  byId('singleTab').setAttribute('aria-pressed',String(!pair));
+  byId('pairTab').setAttribute('aria-pressed',String(pair));
+}
+byId('singleTab').onclick=()=>switchMode(false);
+byId('pairTab').onclick=()=>switchMode(true);
+</script></body></html>

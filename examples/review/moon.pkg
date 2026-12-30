@@ -1,0 +1,5 @@
+import {
+  "JBX123159/qingjian-list-cleaner/src" @roster,
+}
+
+pkgtype(kind: "executable")
