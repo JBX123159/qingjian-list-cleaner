@@ -157,7 +157,7 @@ sample.csv 是仓库保留的 3 条数据，应为 1 通过、1 复核、1 重�
 
 ### Windows 本地烟测方法
 
-安装相同 SDK、原生编译工具和 Python 3.10+ 后，在完整源码根目录用 PowerShell 执行。这里提供复现步骤，尚无 Windows 实机通过记录。Python 仅在末尾驱动合成测试。
+安装相同 SDK、原生编译工具和 Python 3.10+ 后，在完整源码根目录用 PowerShell 执行。这里提供本地复现步骤；GitHub Windows 2025 托管任务已经成功，未在用户个人 Windows 设备上单独验证。Python 仅在末尾驱动合成测试。
 
 ~~~powershell
 moonc -v
@@ -175,13 +175,13 @@ if ($LASTEXITCODE -ne 0) { throw "CLI smoke failed" }
 
 ### 作为 MoonBit 库使用
 
-本候选未确认已发布。**仅在**维护者核实名字、版本及 [Mooncakes](https://mooncakes.io/) 上的公开模块后，才可在另一个模块执行以下命令。若命名空间改变，须同步替换依赖和导入路径。
+**已发布 0.1.0（MIT）**：[Mooncakes 公开模块](https://mooncakes.io/docs/JBX123159/qingjian-list-cleaner)，发布于 2026-12-31。对应源码提交 [`1e5e96e`](https://github.com/JBX123159/qingjian-list-cleaner/commit/1e5e96e94f2f0ed5e4f29f29bcdbc00bdb00a0e0)。官方注册表构建成功；在与源码隔离、不使用 `moon.work` 的新模块中，实际从注册表下载安装 0.1.0，并在 native、js、wasm、wasm-gc 四个目标成功运行公开 API 示例。
 
 ~~~sh
 moon add JBX123159/qingjian-list-cleaner
 ~~~
 
-在调用包的 moon.pkg 声明下方依赖。发布前可用 [moon.work 本地依赖](https://docs.moonbitlang.com/en/stable/toolchain/moon/module.html) 复现。完整源码 tools/check_archive.py 会把打出的模块与一个新调用方放进隔离工作区，由调用方导入公开 API，在 native、js、wasm 和 wasm-gc 四个目标执行上述排班分流，并断言队列及回放结果。此流程仅使用本地归档。
+在调用包的 moon.pkg 声明下方依赖。不联网的复验可用 [moon.work 本地依赖](https://docs.moonbitlang.com/en/stable/toolchain/moon/module.html) 复现。完整源码 tools/check_archive.py 会把打出的模块与一个新调用方放进隔离工作区，由调用方导入公开 API，在 native、js、wasm 和 wasm-gc 四个目标执行上述排班分流，并断言队列及回放结果。此流程仅使用本地归档。
 
 ~~~text
 import {
@@ -238,7 +238,7 @@ export MOON_HOME="$sdk" MOON_TOOLCHAIN_ROOT="$sdk" PATH="$sdk/bin:$PATH"
 bash tools/ci.sh
 ~~~
 
-macOS 和 Windows 运行原生任务。用已配置的同版 SDK，在 macOS 执行 `python3 tools/native_ci.py`，Windows 执行 `python -X utf8 tools/native_ci.py`。任务检查格式、编译原生程序、运行调试和发布模式测试，并用独立进程检验单表与两版 CLI。托管结果请按提交在 [Actions](https://github.com/JBX123159/qingjian-list-cleaner/actions) 核对。
+macOS 和 Windows 运行原生任务。用已配置的同版 SDK，在 macOS 执行 `python3 tools/native_ci.py`，Windows 执行 `python -X utf8 tools/native_ci.py`。任务检查格式、编译原生程序、运行调试和发布模式测试，并用独立进程检验单表与两版 CLI。托管结果请按提交在 [Actions](https://github.com/JBX123159/qingjian-list-cleaner/actions) 核对。2026-12-31 的 [运行记录](https://github.com/JBX123159/qingjian-list-cleaner/actions/runs/52873039980) 中 Linux、Windows 已成功；macOS runner 在执行测试步骤前被取消，尚无 macOS 托管测试成功证据，保留该平台检查。
 
 Linux 脚本显式对 wasm、wasm-gc、js、native 执行检查、构建和全量测试，另做 native 发布模式测试、原生 CLI 失败路径、格式、示例输出比对、GBK 输入和 XLSX 导出、网页产物重建比对及本地打包。另有需要 Playwright 的浏览器测试，命令见下节。仓库原 Python 适配器读取 CSV 并生成文本型工作簿，不读取 XLSX，也不自动运行清洗。原适配器在两种解码均失败时可能替换字符，建议检查输入编码并保留原件。以下演示请使用新的输出路径。
 
@@ -269,4 +269,4 @@ CHROMIUM=/path/to/chrome-headless-shell bash tools/verify.sh
 
 ## 来源与许可
 
-原项目有 AI 辅助开发。本次修复候选也由 AI 协助编写代码、回归测试和文档。项目保持 [MIT](LICENSE)。生成的浏览器文件保留项目 MIT 及 MoonBit Core 的许可和声明。
+原项目有 AI 辅助开发。本次发布的改进也由 AI 协助编写代码、回归测试和文档。项目保持 [MIT](LICENSE)。生成的浏览器文件保留项目 MIT 及 MoonBit Core 的许可和声明。
